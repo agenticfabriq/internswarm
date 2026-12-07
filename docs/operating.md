@@ -31,6 +31,10 @@ The relay is a paid hosted service and its server components are not part of thi
 
 ### A server with no desktop, on the relay
 
+To have a coding agent do all of this over SSH, from a computer that may not
+run InternSwarm itself, give it [the server-install prompt](agent-server-install-prompt.md).
+By hand:
+
 The relay makes a server reachable from the internet, so relay setup refuses a server until it has remote access on and an admin password. **Sharing** sets both on any server the app is connected to, except where the server's `~/.config/iswarm/iswarm.env` sets them: Sharing shows those locked, and they are changed in that file. A server with no desktop, such as the packaged Linux server, is usually set up in `iswarm.env`:
 
 1. In `~/.config/iswarm/iswarm.env`, set:
@@ -69,13 +73,20 @@ You need:
       server {
           listen 443;
           proxy_pass 127.0.0.1:8443;
+          proxy_protocol on;
       }
   }
   ```
 
   Listening on 443 directly also works where the server may bind a port below 1024. On Linux, a server running as an ordinary user may not.
 
-  **A forwarder hides your clients' addresses.** One that opens its own connection to the server, on this machine or another, makes every client arrive from the forwarder's address. They then share the server's per-client limits, sign-in's 5 attempts a minute among them, so anyone on the internet can keep sign-in refused for everyone by sending wrong passwords. A router forward keeps each client's own address and its own limits.
+  **A forwarder must pass on each client's address.** One that opens its own connection to the server, on this machine or another, makes every client arrive from the forwarder's address. They would then share the server's per-client limits, sign-in's 5 attempts a minute among them, so anyone on the internet could keep sign-in refused for everyone by sending wrong passwords. `proxy_protocol on;` above has nginx name each client in a PROXY header, which the server reads only from the forwarders you list in `~/.config/iswarm/iswarm.env`, by the address the server sees them connect from:
+
+  ```bash
+  ISWARM_HTTPS_TRUSTED_FORWARDERS=127.0.0.1
+  ```
+
+  Separate several addresses with commas, and restart the server after changing it. From an address listed there, a connection without a PROXY header is refused, so a forwarder left without `proxy_protocol on;` fails at once instead of quietly sharing the limits. Any forwarder that speaks the PROXY protocol, version 1 or 2, works the same way. The desktop app's own server reads no `iswarm.env`, so behind a forwarder publish a packaged server instead. A router forward keeps each client's own address and needs neither.
 - **Remote access on and an admin password**, as for the relay: see [A server with no desktop, on the relay](#a-server-with-no-desktop-on-the-relay) for where each is set. With this server published, that password is what stands between the internet and a shell on this machine.
 - **A certificate authority that signs a CSR you give it**, such as Let's Encrypt through an ACME client that accepts an existing CSR.
 

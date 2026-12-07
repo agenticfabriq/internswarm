@@ -585,6 +585,15 @@ You no longer need `--iresume` for the panel to keep working; it is now only a
 convenience for continuing *this session's own* conversation instead of
 starting fresh.
 
+A third hook, **Stop**, runs when a Claude turn ends and asks the server
+whether the session's Board task goes on. For a session that holds no Board
+task, or when no auto-continue preset is on for its Board (the default), the
+answer is an immediate "stop" and the turn ends as usual. Otherwise the
+server reads the Board (for up to 6 seconds) and the session's worktree
+before it answers: it can let the turn end, continue it with a fixed
+instruction, or keep the hook waiting, for at most nine minutes from the
+turn's end. Like the others, it is inert outside InternSwarm.
+
 ### Codex session tracking
 
 Codex works the other way round: nothing reports itself, so the app
@@ -679,10 +688,9 @@ session, messaging, tracking, account.
 
 Set up once in [Creating the accounts](#creating-the-accounts) — every
 `~/.claude-*/projects` symlinked to `~/.claude/projects`. It matters here
-because the app reads that default store and cannot see which
-`CLAUDE_CONFIG_DIR` a wrapper chose (the child's environment, which macOS does
-not let a parent read), so an account writing elsewhere gets no model, effort
-or tokens attributed, `--iresume` or not. It is also what makes the
+because the app reads a session's transcript from that default store, whichever
+`CLAUDE_CONFIG_DIR` a wrapper chose, so an account writing elsewhere gets no
+model, effort or tokens attributed, `--iresume` or not. It is also what makes the
 credit-switch continuation possible at all: a conversation started under
 `claude-j1` is only there for `claude-j2 --iresume` to resume if both write to
 the same directory.
@@ -1100,6 +1108,28 @@ normal, call it again. `timeout_ms` moves that, and the server caps it at 45
 seconds; nothing raises the cap. `MCP_TOOL_TIMEOUT` (milliseconds) sets your
 *client's* kill point instead, for *every* MCP tool in that session, not just
 this one, which is why iSwarm does not set it for you.
+
+## The Board on several accounts
+
+On every machine that runs Board sessions, a headless Linux box included,
+install the per-account wrappers and the shared transcript store
+(`~/.claude-*/projects` symlinked together). Without them a relaunch there has
+no tools and no announcement, and `--iresume` finds nothing.
+
+- **The Board's automation stops at each session's own usage limit record,** not
+  at an account's name. It never switches accounts for you: choosing another
+  command by hand stays yours.
+- **An account is named only where it is sure:** read from the agent process's
+  own starting environment (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`, unset meaning
+  the CLI's default folder), else announced by your wrapper. With neither, the
+  account is unknown, and is not assumed to be the only one found.
+- **The usage brake** pauses a machine's automation while the Claude account a
+  session runs on is above the percent you set beside that machine's auto-start
+  switch. A session it stopped stays stopped until you press Continue, and
+  auto-start takes work up again by itself once the account falls below it. It
+  needs live usage tracking, which reads the macOS Keychain, so on Linux the
+  setting reads "not available on this machine". Where it is set and an
+  account's reading can't be had, automation there holds until it can.
 
 ## Verify
 
