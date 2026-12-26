@@ -140,7 +140,7 @@ per CLI version if the 70 ms matters. Codex does not need this; `-c` in front
 of its subcommands is fine.
 
 **`--iresume`, as the first argument.** It relaunches on this session's own
-conversation.
+conversation, with the options saved in the session's command.
 
 - Claude Code: copy the reference's `_iswarm_rejoin_args`. It asks the app
   (`GET <server>/api/agent/conversation`, with the channel token sent on
@@ -155,8 +155,20 @@ conversation.
   `sessions/`; then `codex resume <id>`. Otherwise run `codex resume` (Codex's
   picker) and say why on stderr. Never scan the rollout pool yourself: it
   holds Claude Code's Codex plugin sessions and the desktop app's too. If I
-  typed anything after `--iresume`, do not ask the app: run
-  `codex resume <what I typed>` as typed, and say so on stderr.
+  typed anything after `--iresume`, do not ask the app which conversation:
+  run `codex resume <my id or prompt> <saved options> <my options>` (the
+  words I typed before my first option, then the saved options, then the
+  rest), and say so on stderr.
+- Both: copy the reference's `_iswarm_saved_args`. It asks the app for the
+  options saved in the session's command (`GET <server>/api/agent/arguments`,
+  the channel token on stdin), one argument to a line, and puts them in an
+  array without splitting a line at its spaces or losing an empty one. Add
+  them as the reference does: `<saved> --resume <id> <what I typed>` for
+  Claude Code, `codex resume <id> <saved>` for Codex. Never put a bare word
+  of mine right after the saved options: one that takes several values,
+  such as `--add-dir` or `--image`, would read it as another. My options go
+  after the saved ones, so that mine win. When the
+  request fails, add none, say so on stderr, and launch anyway.
 - Check for `--iresume` before adding any flag, since it reads the first
   argument.
 
@@ -172,9 +184,12 @@ first time it asks.
 
 ## 3. Traps
 
-- The InternSwarm Command field is one word, and the app adds its own flags
-  after it. Never put anything of your own after `"$@"`, and never reject
-  unknown arguments.
+- The InternSwarm Command field holds a command and any options of mine,
+  and the app adds its own flags after them (a Codex resume types
+  `resume <id>` right after the command, before my options). A wrapper gets
+  all of it in `"$@"`. Never put anything of your own after `"$@"`, and
+  never reject unknown arguments. A flag I want on every launch the app
+  makes can go in the Command field; a wrapper is for what needs the shell.
 - In zsh, do not use `path` or `status` as local variable names: `path` is
   tied to `$PATH`, and `status` is read-only.
 - In zsh, an array built from empty output has one empty element, which

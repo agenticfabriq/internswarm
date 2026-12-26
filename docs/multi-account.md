@@ -342,9 +342,9 @@ printenv OPENAI_API_KEY | CODEX_HOME="$HOME/.codex-k1" codex login --with-api-ke
 ### What the app appends to your command
 
 A command set in **Settings… → Agent** is typed into the session's shell,
-not exec'd — that is why a shell function resolves at all, and why it must
-be a single word with no arguments of your own: the app appends flags after
-it.
+not exec'd — that is why a shell function resolves at all. The app appends
+its flags after it, and after any options of your own (see [Options in the
+command](#options-in-the-command) below).
 
 - **Claude**: `--session-id <id>` for a session with no transcript yet, or
   `--resume <id>` once one exists — never both, and the CLI refuses
@@ -355,13 +355,14 @@ it.
   `/resume` or `/clear` (see [Conversation tracking](#conversation-tracking)
   below). `--settings` loads *additional* settings that merge with your own;
   your `settings.json` is never edited.
-- **Codex**: no session-binding flag. Codex does accept `codex resume
-  <SESSION_ID>`, but the app does not put it on the launch line, because
-  nothing tells the app which Codex session a channel is in: the Claude
-  binding comes from a `SessionStart` hook reporting itself, and a hook the
-  app installs is not something Codex will run unattended (see [Codex
-  session tracking](#codex-session-tracking) below). The wrapper's
-  `--iresume` resolves the id instead. When **Automatically add messaging to
+- **Codex**: no session-binding flag. Nothing tells the app which Codex
+  session a channel is in until it has seen one: the Claude binding comes
+  from a `SessionStart` hook reporting itself, and a hook the app installs is
+  not something Codex will run unattended, so the app observes the
+  conversation instead (see [Codex session tracking](#codex-session-tracking)
+  below). Once it has, a launch that resumes it types `resume <id>` right
+  after the command, before your own options. The wrapper's `--iresume`
+  resolves the id on a hand relaunch. When **Automatically add messaging to
   sessions I start** is on, the app appends the two
   `-c mcp_servers.iswarm...` flags described under [Agent-to-agent messaging
   for hand-launched
@@ -404,6 +405,177 @@ appended, and `-p` switches Claude out of the interactive mode iSwarm's
 terminal expects into a one-shot print-and-exit run — or validating `"$@"`
 at all: rejecting an unrecognized flag, or a nonzero argument count, rejects
 the exact flags the app is trying to hand you.
+
+## Options in the command
+
+A Command field takes a command and options of your own, such as
+`copilot --yolo`: a session's **Command**, a repository's **Default
+command**, the New Session dialog's, and the Board's Start and Restart
+agent alike.
+
+- **The first word is the command**, checked as it always was: a program, a
+  path to one, or a shell function such as `claude-j1`, in letters, digits,
+  `.`, `_`, `/` and `-`.
+- **The rest are options, passed exactly as typed.** Quotes and backslashes
+  work as they do in a shell, to keep a space or a quote inside an option,
+  and nothing is expanded or run: `$HOME`, `~`, `*`, `$(…)`, backticks, `;`
+  and `&&` reach the agent as those characters.
+- **Shell logic belongs in a wrapper function**, as before: reading a
+  variable, choosing a flag, running something first. Name the wrapper as
+  the command; options after it reach the agent through its `"$@"`.
+- **A `#` at the start of an option must be quoted** (`'#7'`). Unquoted, a
+  shell reads it as the start of a comment, so the line is refused rather
+  than saved without the rest.
+- **A prompt in the command is sent on every launch**, Restart agent
+  included, so the agent is handed it again each time. A Board Start hands
+  the agent its brief as a prompt too, so a prompt saved in the command
+  makes two. Codex takes one prompt and refuses to start with a second.
+- **The launch line has a length limit.** The whole line the app types,
+  your options with its own flags and a Board brief's file, must fit in
+  1,023 bytes, the app's own limit, chosen to be safe in every shell. A
+  longer one is not typed: Start agent and Restart agent say its length,
+  and Restart stops nothing, leaving the running agent and its terminal as
+  they were. Move long text into a file option, such as Claude Code's
+  `--append-system-prompt-file`, or into a wrapper.
+- **The line is saved in one spelling:** one space between words, and
+  quotes only around a word that needs them. It can read back a little
+  differently from how you typed it.
+- **On a server running on Windows**, the command takes no options yet.
+- **The Board goes by the command word, not the options.** A Start's usage
+  limit, and auto-start's limit, usage brake and CLI version, are read from
+  the last session started with the same first word, whatever options it
+  had: a limit `copilot` met holds `copilot --yolo` too. One command word
+  that reaches two accounts through an option, such as a Codex `--profile`
+  naming another provider, is treated as one account: once a newer session
+  on one profile reads clear, auto-start goes on the other too. Give each
+  account a command word of its own, such as a wrapper per account, to keep
+  them apart.
+- **A limit wait clears on the session that hit the limit.** When auto-start
+  declines for a Codex limit or a Copilot one, it waits on the session whose
+  record, or whose saved reset, showed the limit, and takes the work up
+  again when that record clears (for Codex, a newer turn there; for Copilot,
+  a newer prompt there or the limit's reset), when that session is deleted,
+  or when the newest session of the command reads clear. A newer session
+  reads clear as soon as its record can be read with no limit in it, which
+  can be before its first turn. A newer session with no record yet says
+  nothing either way: auto-start keeps going by the session that hit the
+  limit, and starts nothing while that one is still limited. If the record
+  of the session that hit the limit can no longer be read, auto-start waits
+  until the limit's reset: the one it saw when it declined, or a later one
+  that session recorded after that decline. The reset it saw stays known
+  after the session is stopped. With no reset known, it waits 6 hours from
+  its first decline, and then goes on.
+- **Auto-start remembers a limit for as long as the server runs.** Which
+  session hit a limit, when auto-start first declined, and the reset it
+  saw are kept in memory. After a server restart, auto-start goes by the
+  record of the command's newest session and the reset the app saved on
+  that session.
+- The options ride the app's own launches. A command you type by hand in
+  the terminal runs as you type it, but for a wrapper's `--iresume`, which
+  asks the app for them and adds what you type (see [The session's saved
+  options](#the-sessions-saved-options)).
+
+Your options go right after the command, before the app's own flags (see
+[What the app appends to your command](#what-the-app-appends-to-your-command)).
+The one exception is a Codex launch that resumes a conversation: it types
+`resume <id>` first and your options after it, because Codex takes its
+options after `resume`, and an option in front of it can read `resume` as
+its own value.
+
+### What is refused
+
+Which options are refused goes by the **session's agent**, not by the
+command word, so a wrapper such as `claude-j1` gets Claude Code's list. A
+refused option is refused in its `--option=value` form too. The lists take
+in options an agent hides from its own `--help` where they were found.
+
+**Options that pick or resume the conversation.** The app decides which
+conversation a session is in, and a second answer would break its tracking
+of the session.
+
+- Claude Code: `--session-id`, `--resume` (`-r`), `--continue` (`-c`),
+  `--from-pr`, `--teleport`, `--fork-session`, `--resume-session-at`,
+  `--resume-drops-turn`, and the `attach` subcommand.
+- Codex: `--last`, and the `resume`, `fork` and `agents` subcommands.
+- Copilot: `--session-id`, `--new-session-id`, `--resume` (`-r`),
+  `--continue`, `--connect`.
+- Antigravity: `--conversation`, `--resume` (`-r`), `--continue` (`-c`).
+- Any agent: `--iresume`, the account wrapper's flag from [Rejoining the
+  app's conversation](#rejoining-the-apps-conversation), which is for a
+  command you type by hand.
+
+**Options that change the working directory.** The agent runs in the
+session's own worktree, where its records, the git panel and Board work all
+expect it. Another directory needs another session.
+
+- Claude Code: `--worktree` (`-w`).
+- Codex: `--cd` (`-C`), `--worktree`.
+- Copilot: `-C`, `--worktree` (`-w`).
+
+**Options that run the conversation somewhere else:** in the cloud, in
+another app, in the background, or behind a server another client drives.
+The agent must run as this session, in this terminal.
+
+- Claude Code: `--cloud` (`--remote`), `--environment` (`--pool`),
+  `--on-branch`, `--ref`, `--attach-serve`, `--desktop`, `--bg`
+  (`--background`), `--tmux`, `--sdk-url`, `--await-claim`.
+- Codex: `--cloud`, `--remote`, and the `app` and `app-server` subcommands.
+- Copilot: `--acp`, `--cloud`, `--server`, `--managed-server`,
+  `--embedded-host`, `--ahp`, `--host-ahp`, `--environment`,
+  `--host-environment`, and the `app` subcommand.
+- Antigravity: `--remote-agent`, `--hub`, and the `acp` subcommand.
+
+**Others, each for a reason of its own:**
+
+- **Claude Code's `--bare` and `--safe-mode`.** `--bare` skips the hooks in
+  settings files, and `--safe-mode` turns off hooks and MCP servers. The
+  app's conversation tracking is one of those hooks, and its messaging one
+  of those servers.
+- **Claude Code's `--settings`.** The app passes its own, and a second
+  `--settings` replaces the first instead of merging with it, so one of the
+  two would be silently dropped. Merge your settings into one file instead,
+  such as your own `settings.json`.
+- **Claude Code's `--handle-uri`.** It opens a deep link and refuses any
+  argument after it, so the app's own flags would stop the session from
+  starting.
+- **Copilot's `--trust-folder`.** Copilot refuses it beside the
+  `--session-id` the app passes, so the session would fail to start.
+- **Copilot's `--config-dir`.** It moves Copilot's configuration, sign-in
+  and session records away from the Copilot home the app reads the
+  session's records from. Set `COPILOT_HOME` in the session's environment
+  instead.
+
+**A subcommand above, as a word of its own anywhere on the line**, even as
+an option's value: `codex --profile resume` is refused. Write the value
+joined to its option, `--profile=resume`.
+
+**An option left waiting for its value at the end of the line**, such as
+`claude --model`: it would take the first word the app adds as its value.
+Give it its value, or write `--model=<value>`.
+
+**And, whatever the agent:** a bare `--`, which would make the agent read
+the app's flags after it as text; a control character, which the terminal
+acts on as the line is typed; a quote left open; and a trailing backslash,
+which would lose the space after it.
+
+**Antigravity: a word that is neither an option nor an option's value**,
+such as `agentview`, a prompt, or the `false` in `--sandbox false`.
+Antigravity stops reading options at the first such word, so it would never
+read the flags the app adds after it. Write a value joined to its option:
+`--sandbox=false`.
+
+Aider, Goose and OpenCode have no lists of their own: none of their options
+is refused but `--iresume`, and none is checked for a missing value.
+
+A line that passes can still misbehave: Claude Code's `-p` is accepted,
+though it leaves the interactive mode the terminal expects.
+
+**A saved command that stops passing.** If a later InternSwarm refuses a
+line it saved before, the session keeps its terminal: only the agent launch
+is refused, and Start agent or Restart agent says why, as "this session's
+saved command no longer launches: …"; Restart says so before it stops
+anything, so a running agent keeps running. Edit the command, then start
+the agent again.
 
 ## Making the usage panel name your account
 
@@ -697,7 +869,7 @@ the same directory.
 
 #### The flag
 
-```sh
+```zsh
 # The binding flags the app itself would append — flag AND id, because they
 # are not always the session's own id.
 #
@@ -758,30 +930,71 @@ _iswarm_rejoin_args() {
   fi
 }
 
+# The options saved in this session's command, which the app's own launches
+# type and a hand relaunch would otherwise lose: one argument to an element
+# of `reply`, as the agent receives it, and none when none are saved. Declare
+# `local -a reply` in the caller. zsh only (`print`, `${(@f)…}`), unlike the
+# function above, so this block as a whole is for `~/.zshrc`. When the app
+# cannot be asked, or refuses (a saved command that no longer parses), it
+# adds nothing, says so, and the launch goes on.
+_iswarm_saved_args() {
+  local base body
+  reply=()
+  if [[ -z ${ISWARM_MCP_URL-} || -z ${ISWARM_CHANNEL_TOKEN-} ]]; then
+    print -u2 -- "--iresume: could not ask the app for this session's saved options — adding none"
+    return 0
+  fi
+  base=${ISWARM_MCP_URL%/}; base=${base%/mcp}
+  # The app answers one argument to a line, every line ending in a newline,
+  # so an empty argument is an empty line. `$(…)` drops the newlines at the
+  # end, and with them an empty last argument, so a `.` goes after an answer
+  # that came whole and comes off below. A request that failed, or was cut
+  # off, adds nothing: half an answer could end on an option waiting for its
+  # value.
+  if ! body=$(printf 'header = "authorization: Bearer %s"\n' "$ISWARM_CHANNEL_TOKEN" |
+      curl -fsS -m 3 --config - "$base/api/agent/arguments" 2>/dev/null && print -n .); then
+    print -u2 -- "--iresume: could not read this session's saved options — adding none"
+    return 0
+  fi
+  body=${body%.}
+  # Split at newlines only, keeping an empty line as an empty argument. An
+  # empty answer is no options at all, not one empty argument.
+  [[ -n $body ]] && reply=("${(@f)${body%$'\n'}}")
+  return 0
+}
+
 # The plain per-account wrapper from earlier, with the flags. `${1-}` rather
 # than `$1` so a bare `claude-j1` survives `set -u`.
 claude-j1() {
   if [ "${1-}" = --iresume ]; then
     shift
     local args flag id
+    local -a reply
     args=$(_iswarm_rejoin_args) || return 1
     # Split by parameter expansion, NOT by leaving `$args` unquoted: zsh does
     # not word-split unquoted parameters, so `set -- $args` there passes one
     # argv entry — `--resume <uuid>` as a single option — and the launch dies
-    # on an unrecognised flag. This form is correct in both shells.
+    # on an unrecognised flag.
     flag=${args%% *}
     id=${args#* }
-    set -- "$flag" "$id" "$@"
+    # The session's saved options, ahead of the conversation as on the app's
+    # own launch line, and of what you typed after --iresume. The flag between
+    # them keeps a bare word you typed (a prompt) from being read as a value
+    # of a saved option that takes several, such as `--add-dir`.
+    _iswarm_saved_args
+    set -- "${reply[@]}" "$flag" "$id" "$@"
   fi
   env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-j1" claude "$@"
 }
 ```
 
 Then `claude-j1 --iresume` (with anything else after it — `claude-j1
---iresume --model opus`) rejoins the session's own conversation, tracked;
-`claude-j1` on its own still starts a fresh one; outside InternSwarm
-`--iresume` fails loudly instead of guessing. Two sessions on one worktree
-resolve correctly: each shell carries its own id.
+--iresume --model opus`) rejoins the session's own conversation, tracked,
+with the options saved in the session's command; `claude-j1` on its own
+still starts a fresh one, as typed; outside InternSwarm `--iresume` fails
+loudly instead of guessing. Two sessions on one worktree resolve correctly:
+each shell carries its own id. The block is written for zsh, and the saved
+options need it.
 
 An explicit flag rather than a guard on "no arguments", so that it never
 fires by surprise: a plain `claude-j1` means what it always meant. Check for
@@ -812,6 +1025,75 @@ wrapper mirrored the app's launch rule, the app improved its rule the next day,
 and nothing kept the copy honest. Asking the app removes the copy. If you write
 your own wrapper, ask rather than re-derive — the endpoint exists for exactly
 that.
+
+#### The session's saved options
+
+A session's command can carry options of its own (see [Options in the
+command](#options-in-the-command)), and the app types them on every launch
+it makes. A command typed by hand runs as typed, so `--iresume` asks the app
+for them too, `GET <server>/api/agent/arguments` with the same channel
+token, and adds them to what you typed after it, in the order the app's own
+launch line uses:
+
+- **Claude Code:** `<saved options> --resume <id> <what you typed>`.
+- **Codex:** `resume <id> <saved options>`. With words typed after
+  `--iresume`, the app is not asked which conversation (see the Codex
+  wrapper below), and the line is `resume <your id or prompt> <saved
+  options> <your options>`: the words you typed before your first option
+  stay right after `resume`.
+
+The conversation, or the id or prompt you typed, goes between the saved
+options and the rest for a reason: an option that takes several values,
+such as Claude Code's `--add-dir` or Codex's `--image`, reads a bare word
+after it as another of them. A prompt you typed, or a Codex id, would be
+taken as a directory or an image. The app's own launch line puts only
+options starting with a dash after yours, and Codex's id ahead of them, for
+the same reason.
+
+**A hand relaunch carries the saved options, not a saved prompt.** Resuming
+continues the conversation, so the prompt that opened it is not sent again,
+and after Codex's `resume` it would be read as a conversation to open.
+
+- **Claude Code and Codex** take a prompt as a word of its own, such as the
+  one in `codex-j1 --model o3 'fix failing tests'`. It is left out, and
+  `--model o3` is carried. Values are read as the agent reads them, every
+  value of an option that takes several (`--add-dir a b`) and an optional
+  one (`--debug api`) included. A value of an option the app does not know,
+  one your wrapper adds say, is carried only joined to it: write
+  `--option=value`.
+- **Copilot** takes its prompt as the value of `-i` or `-p`, which are left
+  out with it. Copilot refuses a word of its own on its command line, so
+  every other word is an option or its value, a wrapper's own included, and
+  is carried.
+- **Aider, Goose and OpenCode:** the app can't tell their options' values
+  from a prompt, so it refuses to answer for a command with options, and the
+  wrapper adds none.
+
+What you type adds to the saved options; it does not replace them.
+
+- **An option that takes one value, given in both:** Claude Code and Copilot
+  take the last one, and what you typed comes last, so it wins (measured
+  with `--model` on Claude Code 2.1.357 and `--log-dir` on Copilot
+  1.0.129). **Codex refuses any option given twice** that it does not take
+  repeatedly, and does not start: with `--search` saved,
+  `codex-j1 --iresume --search` stops at "the argument '--search' cannot be
+  used multiple times" (codex-cli 0.180.0).
+- **An option you can give more than once adds up:** Claude Code's and
+  Copilot's `--add-dir`, Copilot's `--allow-tool`, Codex's `-c` and
+  `--image`. Both the saved ones and the typed ones apply. Two of Codex's
+  `-c` for the same key keep the last, so your `-c` wins (measured with
+  `codex features list` on codex-cli 0.180.0).
+- **No option can be taken away this way.** To drop a saved option, or to
+  change one Codex refuses twice, edit the session's command, then start
+  the agent from the app.
+
+The app answers in plain text, one option or value to a line, unquoted,
+each as the agent receives it, and nothing when the session's command has
+no options. A line is a whole argument: a saved command cannot hold a newline
+inside an option, since the app refuses control characters in it. When the
+app cannot be asked, or the session's saved command no longer passes the
+checks (Start agent says why), `_iswarm_saved_args` adds nothing, says so,
+and the launch goes on.
 
 ### Wrap the bare name too
 
@@ -956,18 +1238,21 @@ claude-j1() {
     return
   fi
 
-  # `claude-j1 --iresume`: the session binding the app would append.
+  # `claude-j1 --iresume`: the session's saved options, the session binding
+  # the app would append, then what you typed.
   # Before the messaging line — this reads $1.
   if [ "${1-}" = --iresume ]; then
     shift
     local args flag id
+    local -a reply
     args=$(_iswarm_rejoin_args) || return 1
     # Split by expansion, not by leaving `$args` unquoted: zsh does not
     # word-split unquoted parameters, and `set -- $args` there would pass
     # `--resume <uuid>` as one argv entry.
     flag=${args%% *}
     id=${args#* }
-    set -- "$flag" "$id" "$@"
+    _iswarm_saved_args
+    set -- "${reply[@]}" "$flag" "$id" "$@"
   fi
 
   # Messaging, on every launch inside InternSwarm.
@@ -997,12 +1282,14 @@ Or, without the account-announcement layer, just the plain per-account
 wrapper from earlier plus messaging — and the same `--iresume` for Codex. It
 asks the app which conversation this session is in, exactly as the Claude Code
 one does (see [Codex session tracking](#codex-session-tracking)), checks that
-the conversation is in this account's sessions, and runs `codex resume <id>`.
-When the app has nothing it can use, it opens Codex's own picker and says
-why:
+the conversation is in this account's sessions, and runs `codex resume <id>`
+with the session's saved options after it, read by `_iswarm_saved_args` from
+[The flag](#the-flag). When the app has nothing it can use, it opens Codex's
+own picker, with the saved options, and says why:
 
 ```zsh
 codex-j1() {
+  local -a reply
   # `codex-j1 --iresume`: rejoin the conversation the app recorded for this
   # session. First, for the same reason as above: it reads $1.
   if [ "${1-}" = --iresume ] && [ "$#" -eq 1 ]; then
@@ -1031,13 +1318,24 @@ codex-j1() {
         print -u2 -- "--iresume: rejoining $id"
       fi
     fi
-    set -- resume ${id:+"$id"}
+    # The session's saved options after the id, where the app's own launch
+    # puts them: an option in front of `resume` can read it as its value.
+    _iswarm_saved_args
+    set -- resume ${id:+"$id"} "${reply[@]}"
   elif [ "${1-}" = --iresume ]; then
     shift
     # `codex resume` is [OPTIONS] [SESSION_ID] [PROMPT]: an id of ours in
     # front of yours would put yours in the prompt slot.
-    print -u2 -- "--iresume: arguments given, so the app was not asked"
-    set -- resume "$@"
+    print -u2 -- "--iresume: arguments given, so the app was not asked which conversation"
+    # The words you typed before your first option (an id, a prompt) right
+    # after `resume`, where a saved option that takes several values, such
+    # as `--image`, cannot read them as its own; then the session's saved
+    # options; then your options, last, as Codex keeps the last `-c` given
+    # for a key.
+    local -a lead
+    while [ "$#" -gt 0 ] && [[ $1 != -* ]]; do lead+=("$1"); shift; done
+    _iswarm_saved_args
+    set -- resume "${lead[@]}" "${reply[@]}" "$@"
   fi
   # `-c` overrides before the `resume` subcommand are accepted.
   [[ -n $ISWARM_MCP_URL ]] && set -- \
@@ -1101,13 +1399,88 @@ through the link above:
 ```
 
 Merge that into the file's existing `permissions.allow` rather than replacing
-it. For Codex, approve them the first time Codex asks.
+it. For Codex, approve them the first time Codex asks. For GitHub Copilot CLI,
+allow them on the line that starts it, `--allow-tool 'iswarm(iswarm_message)'
+--allow-tool 'iswarm(iswarm_task)'`, which the wrapper in
+[GitHub Copilot CLI after a hand relaunch](#github-copilot-cli-after-a-hand-relaunch)
+adds if you put the two names in its tool list. A Copilot the app starts has
+only the Board tools pre-approved, so it asks you before it uses these.
 
 `wait` returns no messages rather than failing after 30 seconds — that is
 normal, call it again. `timeout_ms` moves that, and the server caps it at 45
 seconds; nothing raises the cap. `MCP_TOOL_TIMEOUT` (milliseconds) sets your
 *client's* kill point instead, for *every* MCP tool in that session, not just
 this one, which is why iSwarm does not set it for you.
+
+## GitHub Copilot CLI after a hand relaunch
+
+Copilot has one account here: the one it is signed in to. There is nothing to
+wire for several accounts yet, and no `--iresume`; the section is only about
+what a hand relaunch loses.
+
+The app starts Copilot with two things a Copilot you type by hand in that
+terminal does not get:
+
+- **The plugin that carries InternSwarm's hooks,** `--plugin-dir <data
+  folder>/copilot-plugin`, whose folder the session's environment names as
+  `ISWARM_COPILOT_PLUGIN`. Without it, Copilot's session start, permission
+  requests and stops are never reported, so the Board's auto-continue never
+  hears its turns end.
+- **InternSwarm's MCP server,** with agent messaging on: `--additional-mcp-config`
+  naming the stdio bridge the session's environment names as `ISWARM_MCP_STDIO`,
+  and `--allow-tool 'iswarm(<tool>)'` for each Board tool the app pre-approves.
+  Without it, Copilot has no Board tools and no agent messaging. The bridge
+  reads the session's token from its environment, so the token is on no
+  command line.
+
+A wrapper puts both back, only inside InternSwarm, only what the line does not
+already carry (the app's own launch line is typed into the same shell, and
+carries both), and only when no subcommand is being run (`copilot update`,
+`copilot login`):
+
+```zsh
+copilot() {
+  local arg has_plugin= has_mcp= tool
+  local -a mcp
+  for arg in "$@"; do
+    [[ $arg == --plugin-dir || $arg == --plugin-dir=* ]] && has_plugin=1
+    [[ $arg == --additional-mcp-config || $arg == --additional-mcp-config=* ]] && has_mcp=1
+  done
+  if (( $# == 0 )) || [[ $1 == -* ]]; then
+    [[ -n $ISWARM_COPILOT_PLUGIN && -z $has_plugin ]] \
+      && set -- --plugin-dir "$ISWARM_COPILOT_PLUGIN" "$@"
+    if [[ -n $ISWARM_MCP_STDIO && -z $has_mcp ]]; then
+      for tool in iswarm_board_read iswarm_board_propose iswarm_board_my_task iswarm_board_report; do
+        mcp+=(--allow-tool "iswarm($tool)")
+      done
+      set -- --additional-mcp-config '{"mcpServers":{"iswarm":{"type":"local","command":"sh","args":["-c","exec sh \"${ISWARM_MCP_STDIO:?not in an InternSwarm session}\""]}}}' "${mcp[@]}" "$@"
+    fi
+  fi
+  command copilot "$@"
+}
+```
+
+Keep the configuration in single quotes, as written: Copilot itself hands
+`${ISWARM_MCP_STDIO:?…}` to `sh`, which reads it from the session's
+environment. A line that names an MCP configuration of its own gets none
+added, so its Copilot has no Board tools unless that configuration names
+InternSwarm's.
+
+Outside InternSwarm the variables are unset and the wrapper adds nothing. The
+wrapper adds the server whatever the **Agent messaging** setting says, as the
+Claude Code and Codex wrappers do: that setting governs only the launch lines
+the app types itself. The status, the finished notice, a limit Copilot
+records, what the session has spent and the conversation come from Copilot's
+own records, so they follow a hand relaunch with or without the wrapper.
+
+A Copilot wrapper with an `--iresume` of your own can carry the session's
+saved options the way the Claude Code one does: `local -a reply`, then
+`_iswarm_saved_args` from [The flag](#the-flag), then
+`set -- "${reply[@]}" <your resume flags> "$@"`: the saved options first,
+your resume flags between them and what you typed, as in the Claude Code
+wrapper. Copilot takes the last value of an option given twice, and
+adds up one it takes repeatedly, such as `--add-dir` and `--allow-tool` (see
+[The session's saved options](#the-sessions-saved-options)).
 
 ## The Board on several accounts
 
@@ -1120,16 +1493,35 @@ no tools and no announcement, and `--iresume` finds nothing.
   at an account's name. It never switches accounts for you: choosing another
   command by hand stays yours.
 - **An account is named only where it is sure:** read from the agent process's
-  own starting environment (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`, unset meaning
-  the CLI's default folder), else announced by your wrapper. With neither, the
-  account is unknown, and is not assumed to be the only one found.
-- **The usage brake** pauses a machine's automation while the Claude account a
-  session runs on is above the percent you set beside that machine's auto-start
-  switch. A session it stopped stays stopped until you press Continue, and
-  auto-start takes work up again by itself once the account falls below it. It
-  needs live usage tracking, which reads the macOS Keychain, so on Linux the
-  setting reads "not available on this machine". Where it is set and an
-  account's reading can't be had, automation there holds until it can.
+  own starting environment (`CLAUDE_CONFIG_DIR`, `CODEX_HOME` or
+  `COPILOT_HOME`, unset meaning the CLI's default folder), else announced by
+  your Claude Code or Codex wrapper. With neither, the account is unknown, and
+  is not assumed to be the only one found. A `COPILOT_HOME` naming any folder
+  but the default leaves it unknown too.
+- **The usage brake** pauses a machine's automation while the account a session
+  runs on is above the percent you set beside that machine's auto-start
+  switch: a Claude account by its usage, a GitHub Copilot account by its
+  monthly allowance. It does not cover Codex sessions. A session it stopped
+  stays stopped until you press Continue, and auto-start takes work up again by
+  itself once the account falls below it. It needs live usage tracking, for
+  Copilot as for Claude: on macOS with tracking off, the setting reads "usage
+  tracking is off in this server's settings" and the brake holds nothing.
+  Claude's usage is read from the macOS Keychain, so on Linux the setting reads
+  "not available on this machine" and the brake holds nothing, tracking on or
+  off. Where it is set and an account's reading can't be had, automation there
+  holds until it can, but for the Copilot launches below.
+- **Copilot's allowance** is read from Copilot's own cache, on macOS only,
+  which Copilot refreshes when you type `/usage`, and when a session starts
+  once what it fetched is about an hour old.
+  With a brake set, a reading older than 6 hours counts as none at a turn end:
+  auto-continue holds, and says to run `/usage` in any Copilot session on that
+  Mac, then press Continue. Auto-start may still start one session on a
+  reading that old if it was under the brake, or on one from before the
+  monthly reset: starting it refreshes the allowance once Copilot's last
+  fetch is an hour old or more, and its first turn end reads it again.
+  Further starts on that reading wait for a newer one, and say
+  to run `/usage` if none comes; after InternSwarm restarts, one more may
+  start.
 
 ## Verify
 

@@ -17,11 +17,13 @@ The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
 2. **Open the Board** from the top bar, the Board button left of Settings,
    and press **Turn on the Board**. The Board is off on each machine until
    you turn it on there.
-3. **Claude Code and Codex agents get the Board's tools when Start agent or
-   Restart agent launches them,** while the Board is on and **Agent
-   messaging** is on in this server's settings (it is, unless someone turned
-   it off). Agents already running get them when they restart; one without
-   them shows **No Board tools**.
+3. **Claude Code, Codex and GitHub Copilot CLI agents get the Board's tools
+   when Start agent or Restart agent launches them,** while the Board is on
+   and **Agent messaging** is on in this server's settings (it is, unless
+   someone turned it off). Agents already running get them when they
+   restart; one without them shows **No Board tools**. A Copilot you start
+   again by hand keeps them with the wrapper in
+   [Multiple accounts](multi-account.md#github-copilot-cli-after-a-hand-relaunch).
 
 ## Your first Board
 
@@ -34,7 +36,10 @@ The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
 - **Add work.** **Add work** asks what kind: a **Task** (an agent can do
   it), a **Human** task (only you can), a **Gate** (your approval), or a
   **Feature** that holds other work. Give it a title, and the feature and
-  repo it belongs to.
+  repo it belongs to. Its **Description** is optional: plain text, as many
+  lines as it needs, and an agent you start on your task is given it with
+  the title. Pick the work's box in the Graph to read it on its card, and
+  use the card's **Edit description** to change it.
 - **Say what waits on what.** In the same dialog, pick what comes **First**
   and what comes **Then**, and **Add wait**. The second now waits on the
   first. Later, pick a box in the Graph and use its card's **Waits on…**:
@@ -59,14 +64,31 @@ The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
 
 - **Start** on a ready task opens a new session for it, on a fresh branch
   cut from the repo's default branch, fetched first, and hands the agent the
-  task. The card follows the work from there.
+  task. The card follows the work from there. A GitHub Copilot CLI agent,
+  started by you or by auto-start, in a worktree folder Copilot has not
+  trusted first asks Copilot's folder-trust question, and waits there, its
+  task not yet handed over, until a person answers it in its terminal or on
+  their phone: InternSwarm cannot pass Copilot's `--trust-folder` together
+  with the session's conversation ID.
 - **A gate** is yours to **Approve**; **a human task** is yours to **Mark
   done**.
 - **Proposals** wait in Needs you. **Review** one to accept it, rename or
   remove its items first, or reject it. An agent with the Board's tools
   proposes its work this way.
 - **Auto-continue (this machine)** on a task's card lets this machine keep
-  an agent going on that task between its turns.
+  an agent going on that task between its turns: a Claude Code or GitHub
+  Copilot CLI agent, whose turn ends the app's Stop hook hears. A Codex
+  agent's turns are not continued; its session's line says so. A Copilot
+  turn that ends at a permission refused, by you or by an automation rule,
+  is not continued either: Copilot runs no Stop hook after one, so an
+  unattended Copilot stops there until you take it up. Nor is a Copilot turn
+  a usage limit stopped, and auto-start starts no Copilot session while the
+  last one its command started is stopped at a limit: until the limit's
+  reset, or with none known, until a newer prompt in that session. The usage
+  brake, which pauses this machine's automation while an account is above
+  the percent you set, covers a Copilot account by its monthly allowance,
+  read on macOS only; [Multiple accounts](multi-account.md#the-board-on-several-accounts)
+  says how it reads each account.
 
 ## With a team
 
