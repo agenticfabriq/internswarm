@@ -84,7 +84,10 @@ The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
   unattended Copilot stops there until you take it up. Nor is a Copilot turn
   a usage limit stopped, and auto-start starts no Copilot session while the
   last one its command started is stopped at a limit: until the limit's
-  reset, or with none known, until a newer prompt in that session. The usage
+  reset, or with none known, until a newer prompt in that session. Nor does
+  it while a limit another session met on the account it would run on still
+  holds ([Multiple accounts](multi-account.md#options-in-the-command) says
+  how limits are kept by account). The usage
   brake, which pauses this machine's automation while an account is above
   the percent you set, covers a Copilot account by its monthly allowance,
   read on macOS only; [Multiple accounts](multi-account.md#the-board-on-several-accounts)

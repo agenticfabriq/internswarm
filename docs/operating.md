@@ -152,6 +152,30 @@ otherwise keeps waiting. A startup
 question that uses the line editor itself (bash's `read -e`, zsh's `vared`)
 looks ready, and the launch is typed into it.
 
+## Files for a session on another machine
+
+When you drop a file on the terminal of a session on another machine, or paste
+an image there, InternSwarm uploads it to that session's server and types its
+path into the terminal for the agent to read.
+
+- **Limits:** 10 MB a file. One drop sends up to 10 files of any type, and one
+  paste up to 5 images. Folders and empty files are not sent. When something is
+  not sent, a short note in the terminal says why.
+- **Where to drop:** on the terminal itself. A file dropped anywhere else is
+  not sent, and a notice says where to drop it.
+- **Where files go:** a folder for the session in the server's temporary
+  storage, not the repository. InternSwarm does not delete uploaded files: the
+  server's system clears its temporary storage on its own schedule. A file's
+  name keeps only English letters, digits, `.`, `_` and `-`, so the typed name
+  can differ from yours.
+- **In a browser tab,** a dropped file is uploaded on every session, even one on
+  the machine you are using, because a browser has no path to type.
+- **In the desktop app,** a session on the same machine needs no upload, so
+  none of this applies: a dropped file's own path is typed, wherever in the
+  window you drop it, and the agent reads a pasted image from the clipboard
+  itself.
+- **An older server** takes only images until you update it.
+
 ## Agent-to-Agent Messaging
 
 Messaging is automatic for sessions you start from InternSwarm: Start agent and Restart agent add
@@ -302,7 +326,7 @@ chmod +x <archive-name>.install.sh
 ~/.local/share/iswarm/app/current/scripts/verify-install.sh
 ```
 
-The packaged installer creates a user service through `launchd` on macOS or `systemd --user` on Linux, stores mutable config in `~/.config/iswarm/iswarm.env`, and stores persistent data in `~/.local/share/iswarm/data`.
+The packaged installer creates a user service through `launchd` on macOS or `systemd --user` on Linux, stores mutable config in `~/.config/iswarm/iswarm.env`, and stores persistent data in `~/.local/share/iswarm/data`. The installer closes both folders to the machine's other accounts, and the server closes its data folder again each time it starts.
 
 ### When the server runs
 

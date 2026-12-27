@@ -442,34 +442,68 @@ agent alike.
   differently from how you typed it.
 - **On a server running on Windows**, the command takes no options yet.
 - **The Board goes by the command word, not the options.** A Start's usage
-  limit, and auto-start's limit, usage brake and CLI version, are read from
-  the last session started with the same first word, whatever options it
-  had: a limit `copilot` met holds `copilot --yolo` too. One command word
-  that reaches two accounts through an option, such as a Codex `--profile`
-  naming another provider, is treated as one account: once a newer session
-  on one profile reads clear, auto-start goes on the other too. Give each
-  account a command word of its own, such as a wrapper per account, to keep
-  them apart.
-- **A limit wait clears on the session that hit the limit.** When auto-start
-  declines for a Codex limit or a Copilot one, it waits on the session whose
-  record, or whose saved reset, showed the limit, and takes the work up
-  again when that record clears (for Codex, a newer turn there; for Copilot,
-  a newer prompt there or the limit's reset), when that session is deleted,
-  or when the newest session of the command reads clear. A newer session
-  reads clear as soon as its record can be read with no limit in it, which
-  can be before its first turn. A newer session with no record yet says
-  nothing either way: auto-start keeps going by the session that hit the
-  limit, and starts nothing while that one is still limited. If the record
-  of the session that hit the limit can no longer be read, auto-start waits
-  until the limit's reset: the one it saw when it declined, or a later one
-  that session recorded after that decline. The reset it saw stays known
-  after the session is stopped. With no reset known, it waits 6 hours from
-  its first decline, and then goes on.
-- **Auto-start remembers a limit for as long as the server runs.** Which
-  session hit a limit, when auto-start first declined, and the reset it
-  saw are kept in memory. After a server restart, auto-start goes by the
-  record of the command's newest session and the reset the app saved on
-  that session.
+  limit and auto-start's CLI version are read from the last session started
+  with the same first word, whatever options it had: a limit `copilot` met
+  holds `copilot --yolo` too. A launch of a command runs on the account its
+  newest session seen on one was first seen on (see below). Auto-start's
+  limit is read from that last session and from the limits kept for that
+  account, and its usage brake reads that account. One command word that reaches two accounts through an
+  option, such as a Codex `--profile` naming another provider, is treated
+  as one account. Give each account a command word of its own, such as a
+  wrapper per account, to keep them apart.
+- **Auto-start remembers a usage limit for the account that met it.** When
+  an agent's own record states a usage limit (Claude Code's with a reset,
+  Codex's, or Copilot's), the app files it under the account that was in
+  force when the record wrote it: the one the running agent's starting
+  environment names, if that agent started before the limit; with no
+  running agent to read, the one your wrapper announced before it.
+  Quitting the agent, a status change, deleting the session, or relaunching
+  by hand on another account doesn't forget it. Where no account was sure
+  by then, as when you relaunch on another account within the app's
+  2-second look at the record, the limit is kept against the command word
+  instead, and holds only that command.
+- **An automatic start holds while its account is limited.** It goes by the
+  account its command's newest session seen on one was first seen on,
+  passing over newer sessions whose agent has not been seen yet; a hand
+  relaunch on another account does not move it. After `claude-j1` met a limit
+  and you relaunched that session as `claude-j2`, auto-start of `claude-j1`
+  still waits, saying "claude-j1 recorded a usage limit until …", and
+  auto-start of `claude-j2` goes. A limit `claude-j2` then meets in that
+  session is kept for `claude-j2`, and doesn't hold `claude-j1`. The
+  command's last session's own record holds it too, as before, unless the
+  app keeps the limit it states for another account: a Codex limit until a
+  newer turn there, whatever the time, and a Copilot one until its reset or,
+  with none, a newer prompt there. The app forgets a limit a day after it
+  would have lifted on its own. While that record can't be read, the limits
+  it last stated still hold, except one kept for another account; a time a
+  Codex limit's own message named still holds until then. Once every
+  session of the
+  command is deleted, a limit one of them
+  met on the account it was first seen on still holds the command, and so
+  does one kept against the command word; one met after a hand relaunch on
+  another account does not.
+- **A limit lifts only on news of its own account.** It lifts at its reset,
+  or, where it has none, 6 hours after the limit was met, however often it
+  is read again. A Codex limit's reset is the time its message names, when
+  that is more than 6 hours and at most a week away, and then it holds a
+  person's Start too, as any limit with a reset does; any other Codex limit
+  has none, like a Copilot limit with none. It lifts earlier
+  when a turn finishes on the same account, in any session, and its record
+  shows it was prompted after the limit was met: a reply already under way
+  then proves nothing, whenever it ends. One kept against a command word
+  lifts early only at such a turn in the session that met it, while no
+  account is sure there either. A newer session reading clear lifts nothing: its record may be
+  another account's.
+  Auto-start offers the work again within seconds of the limit lifting.
+- **A Start's launch waits on its account's limit too.** A Start in a new
+  session, and a hand-off that goes on in the session that had its branch,
+  launch the agent with the brief; while the account that launch would run
+  on has a limit with a reset, the launch waits for your Launch, which says
+  when the limit resets. A new session whose agent never ran goes by the
+  account of the command's newest other session seen on one. A limit with
+  no reset holds no such launch.
+- **The limits are kept with the app's data.** They, and the account each
+  session was first seen on, survive a server restart or an app upgrade.
 - The options ride the app's own launches. A command you type by hand in
   the terminal runs as you type it, but for a wrapper's `--iresume`, which
   asks the app for them and adds what you type (see [The session's saved
@@ -1489,9 +1523,10 @@ install the per-account wrappers and the shared transcript store
 (`~/.claude-*/projects` symlinked together). Without them a relaunch there has
 no tools and no announcement, and `--iresume` finds nothing.
 
-- **The Board's automation stops at each session's own usage limit record,** not
-  at an account's name. It never switches accounts for you: choosing another
-  command by hand stays yours.
+- **The Board's automation stops at a usage limit on the account it would
+  launch on,** as the agents' own records state it, kept by account (see
+  [Options in the command](#options-in-the-command)). It never switches
+  accounts for you: choosing another command by hand stays yours.
 - **An account is named only where it is sure:** read from the agent process's
   own starting environment (`CLAUDE_CONFIG_DIR`, `CODEX_HOME` or
   `COPILOT_HOME`, unset meaning the CLI's default folder), else announced by
