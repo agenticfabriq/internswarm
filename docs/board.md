@@ -3,9 +3,9 @@
 A Board is one live graph of a product's work: features, the tasks inside
 them, and the gates only a person can pass, each showing what it waits on and
 what it holds up. Work starts in ordinary InternSwarm sessions, its status
-comes from the work itself, and an agent proposes changes that a person
-accepts. One person can use a Board alone; a team shares one, each person
-with a part of it.
+comes from the work itself, and your agents keep your part of it current,
+with an **Undo** on what they changed. One person can use a Board alone; a team
+shares one, each person with a part of it.
 
 The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
 
@@ -59,6 +59,164 @@ The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
   feature list on the left opens any feature directly; **Hide features**
   gives the graph its room.
 - **Repo** narrows either view to one repo's work.
+- **Each item has a number,** such as **B-12**, on its card. It never
+  changes, and that Board gives it to no other item, so it is a safe way to
+  name one to a teammate or an agent. Agents see it in the Board's tools and
+  can use it there in place of an ID, and a notification names its item by it.
+  A proposal has a number of its own, such as **P-3**; its items get theirs
+  once it is accepted.
+- **The search box** (⌘F while the Board is open) finds items by number or by
+  words in their title or description, in any order. Status shows only what
+  matches, with "1 of 3" on each column, and lists above the columns what has
+  no card there: features, archived work, and whatever the **Repo** filter or,
+  on a shared Board, **Show** leaves out. Graph marks what matches and fades
+  the rest; Enter goes to the next match, opening the feature it is in, and
+  Shift+Enter goes back. Proposals show on Status only, so Graph says how
+  many of them match. Escape clears the search, and once it is empty closes
+  the Board.
+
+The Board comes back as you left it: close it to go to a terminal, open it
+again, and each Board has its own view, filter, search and open item until the
+app restarts. Opened over a different repo than last time, it goes to that
+repo's Board. With something half written on it, or a dialog left open, it
+stays where it is; going to another Board yourself drops those.
+
+⌘⇧B opens and closes the Board, as its button in the titlebar does. ⌘P finds
+it too: type "board", or a Board's name. It also finds items, by number or by
+title, and opens the one you pick in **Needs you**, beside your terminal, or on
+the full Board while that is open. With something half written there, a notice
+offers the item instead, so finishing or leaving it stays up to you.
+
+## Beside your terminal
+
+The Board's button shows how many items need you, on all your Boards.
+**Needs you**, the last tab of the right panel, lists them beside the
+terminal: what holds up the most work first. ⌘⇧U goes to it. Where the right
+panel is hidden, it opens over the terminal's right edge instead, and Escape,
+a click outside it or ⌘⇧U again closes it. Your terminal never changes size
+for it.
+
+- **Open an item** to read what its agent last said about the work, and to
+  answer it: **Answer**, **Approve**, **Mark done**, **Review**, or whatever its
+  card asks.
+  A gate shows the last word on each of the last three finished items it
+  waited on. Once an item is dealt with, the next one comes up. **Next** and **Back** move
+  without answering.
+- **See the change** is on work an agent reported ready for review. It goes
+  to the agent's session and lists, under **Source**, every file changed from
+  where the task began to the commit it reported, with anything the
+  agent merged in from another branch meanwhile. Click a file for its
+  difference. Work held on another machine says which machine instead, and
+  work whose session is no longer on this machine has no such button.
+- **An item's title** opens it in the full Board's graph. With the full Board
+  already open, an item you open in Needs you is picked there too; one that
+  comes up by itself is not.
+- **A number in the terminal is a link.** When an agent writes B-12 and its
+  session's project is on a Board you see here with that item, click the
+  number to open the item here. If two Boards have a B-12, a menu asks which. In a program that
+  takes the mouse itself, such as a full-screen one, hold Shift as you click.
+  With something half written here, the item opens once you finish it. P-3
+  opens that proposal the same way. The **Path links** setting turns these
+  links off with the terminal's others.
+- **What the Board says about the session itself** is one press away, behind a
+  mark beside the task's name in the session's header: how its automation
+  stands, such as paused, and a question that needs your answer, such as a
+  Start's. A question also opens by itself, over the terminal. While Needs you
+  shows, both are at its top instead.
+
+What you have half written there stays when you close the panel or look at
+another tab.
+
+## Answering your agents
+
+What you say on an item is kept there in your words, and the agent it is for
+is told.
+
+- **An agent's question** has a box for your answer. **Answer** keeps it on the
+  question, which then reads "answered by you: offset" and is done. Work that
+  waited for it starts with your answer in its brief.
+- **Work an agent reported ready** can be approved or sent back. **Approve**
+  keeps "approved by you at abc1234" on the task. It doesn't mark it done: the
+  merge does. **Send back…** asks what should change and keeps that. Either way
+  the task leaves Needs you until its agent reports again. If it reported while
+  you were deciding, the task stays, so you see that report too.
+- **Rejecting a proposal** can say why. **Reject all from this session** takes
+  one reason for all of them.
+- **tell shop#1** stands beside each button, ticked, with the name of the
+  session it tells: the one that asked, holds the work or made the proposal. A
+  gate or your own task tells the session whose terminal you clicked its number
+  in, and nobody if you came to it another way. Take the tick away to keep your
+  words on the Board only. Something asked before 0.1.4, or more than 90 days
+  ago, has no tick: the app has no record of which conversation asked.
+- **How it arrives.** The session gets one line, such as "[iswarm] Paula
+  answered B-14 on the Board: offset", the way agent mail does: after its turn
+  ends, and never onto a line you have half typed there. It goes only to the
+  conversation it is meant for. After a `/clear`, a resume of another
+  conversation or a new agent in that terminal, it isn't sent. Codex is the one
+  gap: after `/new` or `/clear` it records nothing of the new conversation
+  until its first turn there, so a line sent before that turn still goes in.
+- **When it could not be told,** a line above the Board's items says so by the
+  item's number, and why, such as "B-14: shop#1 wasn’t told: no agent is running
+  in it", with **Send** to try again while that could still work and **Dismiss**
+  to put it away. With more than one Board, **Needs you** names the Board too:
+  "B-14 on Launch: shop#1 wasn’t told". A line still on its way after a minute
+  says what it waits for. What you said counts either way, and the agent reads
+  it on the Board the next time it looks.
+- **If the connection drops as you answer,** or InternSwarm quits, it doesn't
+  send the answer again by itself: it looks on the Board, once it can reach it,
+  for whether the answer was saved. One that is there is told to its session,
+  once. One that is still not there three minutes after you sent it wasn’t
+  saved, so nobody is told. The line above the Board's items says that it is
+  checking, once that takes a minute, and then that your answer wasn’t saved,
+  with **Copy** for your words.
+
+What you are writing stays while you look at another item or at your terminal,
+until InternSwarm restarts. On a phone, a question has **Mark done** and no box.
+Your words need the relay's Board service of December 2026 or later; with an
+older one the buttons are as they were.
+
+## What your agents change
+
+An agent with the Board's tools changes your own part of the Board itself. It
+can add features, tasks, human tasks, gates and spec or plan documents, edit a
+title or a description, move, archive and unarchive work, and add or remove
+waits. Its changes show at once, and it tells you in a line what they were.
+
+- **It asks you first** where a change
+  - reaches into someone else's part, which they decide, or gives a part to
+    someone;
+  - would mark work done or not done, or archives an old plan that isn't done;
+  - edits, moves or archives a task another session is working on, or any gate
+    or human task, or takes one still waiting for you away with the feature
+    it is in;
+  - would let work past a person: some work would no longer wait on a gate or
+    a human task it waited on, directly or through other work, or a feature
+    would read done;
+  - leaves a gate waiting on less: unfinished work it waited on, directly or
+    through other work, is taken out from in front of it, so that you could
+    approve the gate without seeing what is missing;
+  - moves work out of a feature that is frozen, which holds automation back.
+
+  Those wait in Needs you as a proposal. When only some of what it sent has to
+  ask, the rest still goes ahead.
+- **It never can** approve a gate, mark anything done, accept or reject a
+  proposal, start a task, delete a Board or change who is on it.
+- **See what changed, and undo it.** The last line of Needs you says how much,
+  such as **agent changed 4 today**. It opens the last seven days: when, which
+  session, and what, with each description as it was beside as it is. **Undo**
+  puts one change back whole. If part of it has moved on, because a task it
+  added has started or something was changed again, it lists what would stay
+  and why, and undoes the rest only once you say so. The agent learns of it
+  the next time it uses the Board.
+- **It stops when you are away.** Where auto-start is on, work an agent adds
+  can start by itself, and its agent can add more. After **K** automated acts
+  (10 unless you change it, beside auto-start for that machine) with nothing
+  from you, there or on any Board, no more start until you are back.
+- **To be asked every time,** turn on **Ask me before my agents change the
+  Board** in Settings, under **Board**. It holds on every machine of yours.
+
+An item's card names the agent that touched it last, for seven days: "Changed
+by your agent in shop#1, 2 h ago".
 
 ## Doing the work
 
@@ -73,8 +231,8 @@ The Board comes with InternSwarm 0.1.1; 0.1.0 has none.
 - **A gate** is yours to **Approve**; **a human task** is yours to **Mark
   done**.
 - **Proposals** wait in Needs you. **Review** one to accept it, rename or
-  remove its items first, or reject it. An agent with the Board's tools
-  proposes its work this way.
+  remove its items first, or reject it. One that rewrites a description shows
+  the new words beside the ones there now.
 - **Auto-continue (this machine)** on a task's card lets this machine keep
   an agent going on that task between its turns: a Claude Code or GitHub
   Copilot CLI agent, whose turn ends the app's Stop hook hears. A Codex

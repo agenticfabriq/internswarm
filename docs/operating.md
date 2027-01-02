@@ -241,6 +241,27 @@ prompt, as [Held Mail](teammates.md#held-mail) and
 reaches it is typed in like your own words, so keep the permission to replies, as that
 wording does.
 
+**A message waits while something you typed may still be unsent.** It is typed in once you
+send your line, or clear it with Ctrl-C while the agent rests, so the two do not join. While
+the agent works, for a moment after you typed, and after you stopped it before it answered,
+the app cannot tell that a Ctrl-C cleared the line, so the message waits on. An Esc does not
+clear a line, and Ctrl-U clears only one row of a longer one.
+
+The app goes by the keys you press, not by the screen, so a message sometimes waits with
+nothing in the box:
+
+- After a key that may have put text there: Up, Tab or Ctrl-G, say, or an Esc or Ctrl-C that
+  stops the agent, since Claude may then put your last prompt back.
+- After an Enter that may not have sent your prompt: one on a word with an `@` or `$` in it,
+  such as a file, may only have taken a suggestion, and one in a prompt you did not type
+  there (brought back, put back or written in your editor) may be a new line. The message
+  waits until the turn the prompt began has finished, background work included. If you typed
+  that prompt while the agent worked, or right after stopping it, the message waits for your
+  next one.
+
+Your next prompt lets the message through, by the same rules. After ten minutes it goes to
+the agent's inbox instead.
+
 ### Long commands: `iswarm_task`
 
 A coding agent stops a command that runs past its own limit (ten minutes for a Claude Code
